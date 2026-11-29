@@ -21,7 +21,7 @@
 11. ツール選定はライセンス料や作りやすさではなく、設計・実装、基盤構築、修復・保守、定期実行、利用料を含むTASの総保有コストで比べる。
 12. 結論として、短期はSaaSで検証効率化の効果を得て、中長期は共通CI/CD基盤と運用能力を整備する。SPAは手前の層を厚くし、JSPとCI/CD未成熟の保守案件はSaaS、顧客許諾が得られない案件のみPlaywrightでTASを構築する。
 
-本文は `ARTICLE.md` の1記事で、連載形式ではない。図版31点は `assets/` のSVGで、すべて `scripts/draw_figures.py` が生成する。
+本文は `ARTICLE.md` の1記事で、連載形式ではない。図版31点は `assets/` のSVGで、すべて `scripts/draw_figures.py` が生成する。各SVGの隣に同名のPNG（2倍解像度）を同梱しており、図を単独で他の資料に貼るときはそれを使う。
 
 ## ファイル構成
 
@@ -30,14 +30,15 @@ TAS_SUT/
 ├── README.md                  # リポジトリ案内（本ファイル）
 ├── ARTICLE.md                 # 記事本文（Markdown）。閲覧サイトでは index.html になる
 ├── site.json                  # サイト定義（題名、肩書き、版、日付、記事のパス）
-├── assets/                    # 図（SVG、31点）。ファイル名は章番号で始める
-│   └── slides/                # 同じ図のスライド用（題名・注記なし、内容に切り詰め）。draw_figures.py が生成
+├── assets/                    # 図（SVG、31点）と同名のPNG（2倍解像度、単独利用向け）。ファイル名は章番号で始める
+│   └── slides/                # 同じ図のスライド用（題名・注記なし、内容に切り詰め）。SVGは draw_figures.py、PNGは export_png.js が生成
 ├── site-src/styles.css        # 閲覧サイトのスタイル（sier-resource-series と共通）
 ├── site-src/slides.css        # 登壇用スライドのスタイル（配色は図と共通）
 ├── slides/deck.md             # 登壇用スライドの原稿（1スライド1メッセージ＋トーク原稿）
 ├── scripts/
 │   ├── draw_figures.py        # 全図版を決定論的に生成（Python標準ライブラリのみ）
-│   ├── check_figures.py       # SVGの整形性・最小フォント・配色・コントラスト・箱からのはみ出し・文字重なりを検査
+│   ├── export_png.js          # 全SVGを同名のPNG（2倍解像度）に書き出す（Playwright の Chromium が必要）
+│   ├── check_figures.py       # SVGの整形性・最小フォント・配色・コントラスト・箱からのはみ出し・文字重なり・同梱PNGの画素数を検査
 │   ├── build.py               # ARTICLE.md → _site/（HTML）
 │   ├── build_slides.py        # slides/deck.md → _site/slides/（スライドとトークスクリプト）
 │   ├── build_single.py        # _site/index.html → _site/offline.html（図を埋め込んだオフライン閲覧用の単一HTML）
@@ -59,7 +60,8 @@ Python 3.11以降とPandoc 3.xを使う。Python標準ライブラリだけで�
 
 ```sh
 python3 scripts/draw_figures.py    # 図版を再生成（図を変えたとき）
-python3 scripts/check_figures.py   # 図版の検査
+node scripts/export_png.js         # 同梱PNGを再生成（npm install playwright && npx playwright install chromium が必要）
+python3 scripts/check_figures.py   # 図版の検査（同梱PNGの有無と画素数も見る）
 python3 scripts/build.py
 python3 scripts/build_slides.py        # 登壇用スライドとトークスクリプト
 python3 scripts/build_single.py        # オフライン閲覧用の単一HTML（_site/offline.html）
@@ -91,7 +93,7 @@ python3 scripts/check_html.py
 
 1. 記事は単独で読めるように結論・前提・用語を記述する。年代は技術・サービスの登場時期を示し、普及完了時期ではない。
 2. SVGのファイル名は図を置く章の番号で始める。
-3. `assets/` の図はすべて `scripts/draw_figures.py` が生成する。SVGを手で編集せず、スクリプトを直して再生成する。文字は14px以上、注記は16px（本文では720pxに縮小表示される）。
+3. `assets/` の図はすべて `scripts/draw_figures.py` が生成する。SVGを手で編集せず、スクリプトを直して再生成する。SVGを再生成したら `node scripts/export_png.js` で同名のPNGも作り直す（SVGが原本、PNGは単独利用向けの派生物。記事とスライドはSVGを参照する）。文字は14px以上、注記は16px（本文では720pxに縮小表示される）。
 4. 図は定性的な配置と塗り分けで示し、根拠のない数値を描かない。概念的な比率を使う図は、その旨を図中に明記する。
 5. 色は役割で固定する。NEUTRAL（区別しない基本要素・従来・自社負担）、PRIMARY（主題のシステム・領域）、AI（生成AI・エージェントの支援）、POSITIVE（削減・移転・成功）、ATTENTION（残る負担・注意・ボトルネック、1図に1系統）、INK（結論は色ではなく太字）。1図の地の塗りは4種以内、文字と地色のコントラスト比は4.5以上とし、`scripts/check_figures.py` が機械的に検査する。色だけで状態を伝える図には凡例と文字ラベルを併記する。実線は流れ、破線は遷移・方針、2pxの細線は注釈の引き出し線に使う。
 6. 図のキャプション（Markdown の alt ＝ SVG の aria-label）は、図の主題を表す名詞句で全角30字以内とし、要素の列挙や「〜を示す図」で終える書き方はしない。図の内容の詳しい説明は SVG 内の `<desc>` に書く。長さは `scripts/check_figures.py` と `scripts/check_html.py` が機械的に検査する。

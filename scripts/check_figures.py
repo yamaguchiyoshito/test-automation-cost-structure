@@ -9,9 +9,11 @@
 - 視認性：各テキストの文字色と、その文字を内包する地（最後に描かれた rect / polygon、なければ背景）とのコントラスト比が4.5以上
 - 重なり：テキストが、その中心を含まない矩形に重ならない
 - 収まり：テキストの推定幅（太字・半角を保守的に見積もる）が、中心点を内包する最小の図形の内側に余白 PAD 以上を残して収まる
+- 同梱PNG：各SVGの隣に同名の PNG（scripts/export_png.js が生成、論理サイズの PNG_SCALE 倍）があり、画素数が一致する
 """
 from __future__ import annotations
 import re
+import struct
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -26,6 +28,15 @@ MIN_FONT = 14
 MAX_FILLS = 4
 MIN_CONTRAST = 4.5
 PAD = 6  # 図形の縁と文字の間に最低限残す余白(px)
+PNG_SCALE = 2  # 同梱PNGの画素数 = SVGの論理サイズ × PNG_SCALE（scripts/export_png.js の SCALE と揃える）
+
+
+def png_size(path: Path) -> tuple[int, int] | None:
+    """PNG の IHDR から (幅, 高さ) を読む。PNG でなければ None。"""
+    head = path.read_bytes()[:24]
+    if len(head) < 24 or head[:8] != b'\x89PNG\r\n\x1a\n' or head[12:16] != b'IHDR':
+        return None
+    return struct.unpack('>II', head[16:24])
 
 
 def est_w(s: str, size: float, bold: bool = False) -> float:
@@ -137,6 +148,15 @@ def main() -> int:
             errors.append(f'{label}: caption longer than {CAPTION_MAX}: "{root.get("aria-label")}"')
         if root.find(NS + 'desc') is None:
             errors.append(f'{label}: missing <desc> (detailed description)')
+        # 同梱PNG
+        png = path.with_suffix('.png')
+        if not png.exists():
+            errors.append(f'{label}: missing {png.name} (run: node scripts/export_png.js)')
+        else:
+            expected = (round(float(root.get('width'))) * PNG_SCALE, round(float(root.get('height'))) * PNG_SCALE)
+            actual = png_size(png)
+            if actual != expected:
+                errors.append(f'{label}: {png.name} is {actual}, expected {expected} (re-run: node scripts/export_png.js)')
         # 配色
         used = set(re.findall(r'#[0-9a-fA-F]{3,6}\b', raw))
         for c in sorted(used - PALETTE):
